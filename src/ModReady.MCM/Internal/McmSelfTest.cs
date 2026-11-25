@@ -186,6 +186,16 @@ internal static class McmSelfTest
         try { report.DuplicateDlls = AuditDuplicateDlls(); }
         catch (Exception ex) { DiagLog.LogCaught(Tag, "AuditDuplicateDlls", ex); }
 
+        // v1.2.2: fixture self-check of the second-copy detector (temp folders only).
+        try
+        {
+            var dupLines = new List<string>();
+            ModReady.Foundation.DuplicateLibraryDetector.RunFixtureSelfCheck(out var dupPass, out var dupFail, dupLines);
+            foreach (var l in dupLines) DiagLog.Log(Tag, "DuplicateLibraryDetector fixture: " + l);
+            DiagLog.Log(Tag, $"DuplicateLibraryDetector fixture self-check: pass={dupPass} fail={dupFail} total={dupPass + dupFail}");
+        }
+        catch (Exception ex) { DiagLog.LogCaught(Tag, "DuplicateLibraryDetector self-check", ex); }
+
         report.FinishedAt = DateTime.Now;
         WriteReportToLog(report);
         return report;

@@ -29,7 +29,7 @@
          AssemblyVersionShim. -->
     <AssemblyVersion>5.13.99.0</AssemblyVersion>
     <FileVersion>5.13.99.0</FileVersion>
-    <InformationalVersion>ModReady 1.0.7</InformationalVersion>
+    <InformationalVersion>ModReady 1.2.2</InformationalVersion>
 
     <!-- Newtonsoft.Json is a real runtime dep (SettingsStorage uses it) so we
          need the NuGet transitives to land in bin. The PrivateAssets="all" on

@@ -96,6 +96,19 @@ public class MCMSubModule : MBSubModuleBase
             DiagLog.LogCaught(Tag, "OnBeforeInitialModuleScreenSetAsRoot/IncompatScan", ex);
         }
 
+        // v1.2.2: warn when a second copy of Harmony / UIExtenderEx /
+        // ButterLib / MCM is active. Findings go to runtime.log and
+        // duplicate-libraries.log (next to runtime.log); the pop-up is shown by
+        // TryShowDuplicateWarning once the main menu is up.
+        try
+        {
+            DuplicateLibraryDetector.RunAndReport();
+        }
+        catch (Exception ex)
+        {
+            DiagLog.LogCaught(Tag, "OnBeforeInitialModuleScreenSetAsRoot/DuplicateLibraries", ex);
+        }
+
         // v0.6.1: Mark this session's boot as successful. Writes the
         // current loaded-mod list to last-good-modlist.txt and deletes
         // the session-launching marker. Next launch uses this baseline
@@ -193,6 +206,48 @@ public class MCMSubModule : MBSubModuleBase
         // v0.9.0 Slice 3: narrow the vanilla right description panel while our tab is active.
         try { ModConfigCapture.MaintainRightPanel(); }
         catch (Exception ex) { DiagLog.LogCaught(Tag, "OnApplicationTick/MaintainRightPanel", ex); }
+
+        try { TryShowDuplicateWarning(dt); }
+        catch (Exception ex) { DiagLog.LogCaught(Tag, "OnApplicationTick/DuplicateWarning", ex); }
+    }
+
+    private static float _dupWait;
+    private static bool _dupDone;
+
+    /// <summary>
+    /// v1.2.2: show the duplicate-library warning once, a few seconds after
+    /// the main menu is up. "Hide until the list changes" stores a signature
+    /// of the list so the same warning does not repeat every launch.
+    /// </summary>
+    private static void TryShowDuplicateWarning(float dt)
+    {
+        if (_dupDone || !DuplicateLibraryDetector.HasRun) return;
+        var active = DuplicateLibraryDetector.LastActive;
+        if (active.Count == 0) { _dupDone = true; return; }
+
+        _dupWait += dt;
+        if (_dupWait < 4f) return;
+        if (TaleWorlds.Core.Game.Current != null) return; // never interrupt a running campaign
+        _dupDone = true;
+
+        var sig = DuplicateLibraryDetector.Signature(active);
+        if (DuplicateLibraryDetector.IsAcknowledged(sig))
+        {
+            DiagLog.Log(Tag, "duplicate-library warning hidden by the player (list unchanged)");
+            return;
+        }
+        var text = DuplicateLibraryDetector.BuildPopupText(active);
+        TaleWorlds.Library.InformationManager.ShowInquiry(new TaleWorlds.Library.InquiryData(
+            titleText: "ModReady: second copy of a shared library",
+            text: text,
+            isAffirmativeOptionShown: true,
+            isNegativeOptionShown: true,
+            affirmativeText: "OK",
+            negativeText: "Hide until the list changes",
+            affirmativeAction: () => { },
+            negativeAction: () => DuplicateLibraryDetector.Acknowledge(sig)),
+            pauseGameActiveState: false);
+        DiagLog.Log(Tag, "duplicate-library warning shown (" + active.Count + " active)");
     }
 
     private const string RunSelfTestFlagName = "modready-run-selftest.flag";
