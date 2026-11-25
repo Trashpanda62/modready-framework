@@ -852,7 +852,7 @@ public static class IncompatibleModDetector
             }
 
             // Fallback: some LauncherData.xml shapes use SingleplayerData/ModDatas.
-            if (result.Count == 0)
+            if (result.Count == 0 && doc.SelectSingleNode("//SingleplayerData") == null)
             {
                 var fallback = doc.SelectNodes("//ModDatas/UserModData");
                 if (fallback != null)
