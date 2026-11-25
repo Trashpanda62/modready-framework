@@ -354,18 +354,52 @@ internal static class McmSelfTest
     private static string BackupAllSettings()
     {
         var root = ResolveModSettingsRoot();
+        // 1.2.2: old self-test backups used to pile up forever (24 copies = 150k files on one PC)
+        // and were walked on every run, so the step slowed down with every self-test. Keep the 2 newest.
+        try
+        {
+            if (Directory.Exists(root))
+            {
+                var old = Directory.GetDirectories(root, SelfTestBackupPrefix + "*");
+                Array.Sort(old, StringComparer.OrdinalIgnoreCase);
+                // Deleting thousands of small files is slow on some PCs, so do it off the game thread.
+                var doomed = old.Take(Math.Max(0, old.Length - 2)).ToArray();
+                if (doomed.Length > 0)
+                {
+                    var t = new System.Threading.Thread(() =>
+                    {
+                        foreach (var dir in doomed)
+                        {
+                            try { Directory.Delete(dir, true); } catch (Exception ex) { DiagLog.LogCaught(Tag, "PruneBackup", ex); }
+                        }
+                    }) { IsBackground = true, Name = "ModReady-PruneBackups", Priority = System.Threading.ThreadPriority.BelowNormal };
+                    t.Start();
+                }
+            }
+        }
+        catch (Exception ex) { DiagLog.LogCaught(Tag, "PruneBackups", ex); }
+
         var backupDir = Path.Combine(root, $"{SelfTestBackupPrefix}{DateTime.Now:yyyyMMdd-HHmmss}");
         Directory.CreateDirectory(backupDir);
         if (Directory.Exists(root))
         {
-            foreach (var file in Directory.GetFiles(root, "*.json", SearchOption.AllDirectories))
+            // Walk the top level ourselves so backup folders are never entered.
+            var dirs = new List<string> { root };
+            foreach (var d in Directory.GetDirectories(root))
             {
-                var rel = file.Substring(root.Length).TrimStart(Path.DirectorySeparatorChar, '/');
-                // Don't recurse a prior/this backup folder into the new backup.
-                if (rel.StartsWith(SelfTestBackupPrefix, StringComparison.OrdinalIgnoreCase)) continue;
-                var target = Path.Combine(backupDir, rel);
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Copy(file, target, overwrite: true);
+                if (Path.GetFileName(d).StartsWith(SelfTestBackupPrefix, StringComparison.OrdinalIgnoreCase)) continue;
+                dirs.Add(d);
+            }
+            foreach (var dir in dirs)
+            {
+                var opt = dir == root ? SearchOption.TopDirectoryOnly : SearchOption.AllDirectories;
+                foreach (var file in Directory.GetFiles(dir, "*.json", opt))
+                {
+                    var rel = file.Substring(root.Length).TrimStart(Path.DirectorySeparatorChar, '/');
+                    var target = Path.Combine(backupDir, rel);
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    File.Copy(file, target, overwrite: true);
+                }
             }
         }
         return backupDir;
