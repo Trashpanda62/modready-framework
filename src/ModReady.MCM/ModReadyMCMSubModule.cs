@@ -213,6 +213,7 @@ public class MCMSubModule : MBSubModuleBase
 
     private static float _dupWait;
     private static bool _dupDone;
+    private static string _dupLastTop = "";
 
     /// <summary>
     /// v1.2.2: show the duplicate-library warning once, a few seconds after
@@ -234,7 +235,10 @@ public class MCMSubModule : MBSubModuleBase
             var smType = ReflectionUtils.ResolveTypeByFullName("TaleWorlds.ScreenSystem.ScreenManager");
             var top = smType?.GetProperty("TopScreen", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)?.GetValue(null);
             var topName = top?.GetType().Name ?? "";
-            if (topName.IndexOf("Loading", StringComparison.OrdinalIgnoreCase) >= 0
+            if (topName != _dupLastTop) { _dupLastTop = topName; DiagLog.Log(Tag, "duplicate-library warning: top screen = " + topName); }
+            if (topName.IndexOf("Video", StringComparison.OrdinalIgnoreCase) >= 0
+                || topName.IndexOf("Splash", StringComparison.OrdinalIgnoreCase) >= 0
+                || topName.IndexOf("Loading", StringComparison.OrdinalIgnoreCase) >= 0
                 || topName.IndexOf("MapScreen", StringComparison.OrdinalIgnoreCase) >= 0
                 || topName.IndexOf("Mission", StringComparison.OrdinalIgnoreCase) >= 0
                 || topName.IndexOf("Conversation", StringComparison.OrdinalIgnoreCase) >= 0)
