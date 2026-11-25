@@ -304,7 +304,8 @@ public static class DuplicateLibraryDetector
             try
             {
                 if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
-                bool workshopRoot = root.IndexOf("workshop", StringComparison.OrdinalIgnoreCase) >= 0;
+                bool workshopRoot = root.IndexOf("workshop", StringComparison.OrdinalIgnoreCase) >= 0
+                    && root.IndexOf("261550", StringComparison.OrdinalIgnoreCase) >= 0;
                 foreach (var folder in CandidateFolders(root, workshopRoot))
                 {
                     string full;
@@ -572,7 +573,10 @@ public static class DuplicateLibraryDetector
             shown++;
         }
         if (active.Count > shown) sb.Append("And ").Append(active.Count - shown).Append(" more.\n\n");
-        sb.Append("Full list: the file ").Append(ReportFile).Append(" next to runtime.log (in Modules\\Bannerlord.Harmony).");
+        string logDir = "";
+        try { logDir = Path.GetDirectoryName(RuntimeLog.Path) ?? ""; } catch { }
+        sb.Append("Full list: the file ").Append(ReportFile).Append(" next to runtime.log")
+          .Append(logDir.Length > 0 ? " (folder " + logDir + ")." : ".");
         return sb.ToString();
     }
 
@@ -684,15 +688,15 @@ public static class DuplicateLibraryDetector
 
             // 4. Two ModReady copies of UIExtenderEx.
             OwnFour("c4\\Modules");
-            Mk("c4\\workshop", "111", "Bannerlord.UIExtenderEx", "v3.0.99.0", new[] { "Bannerlord.UIExtenderEx.dll", "ModReady.Foundation.dll" });
-            var r4 = Scan(new[] { Path.Combine(tmp, "c4", "Modules"), Path.Combine(tmp, "c4", "workshop") }, null);
+            Mk("c4/workshop/content/261550", "111", "Bannerlord.UIExtenderEx", "v3.0.99.0", new[] { "Bannerlord.UIExtenderEx.dll", "ModReady.Foundation.dll" });
+            var r4 = Scan(new[] { Path.Combine(tmp, "c4", "Modules"), Path.Combine(tmp, "c4", "workshop", "content", "261550") }, null);
             Check("two ModReady copies of UIExtenderEx: one finding", r4.Count(x => x.IsActive && x.Library == "UIExtenderEx") == 1);
 
             // 5. ButterLib and MCM duplicates at once.
             OwnFour("c5\\Modules");
-            Mk("c5\\workshop", "1", "Bannerlord.ButterLib", "v2.10.0", new[] { "Bannerlord.ButterLib.dll" });
-            Mk("c5\\workshop", "2", "Bannerlord.MBOptionScreen", "v5.10.0", new[] { "MCMv5.dll" });
-            var r5 = Scan(new[] { Path.Combine(tmp, "c5", "Modules"), Path.Combine(tmp, "c5", "workshop") }, null);
+            Mk("c5/workshop/content/261550", "1","Bannerlord.ButterLib", "v2.10.0", new[] { "Bannerlord.ButterLib.dll" });
+            Mk("c5/workshop/content/261550", "2","Bannerlord.MBOptionScreen", "v5.10.0", new[] { "MCMv5.dll" });
+            var r5 = Scan(new[] { Path.Combine(tmp, "c5", "Modules"), Path.Combine(tmp, "c5", "workshop", "content", "261550") }, null);
             Check("ButterLib and MCM duplicates: both named",
                   r5.Count(x => x.IsActive) == 2 && r5.Any(x => x.Library == "ButterLib") && r5.Any(x => x.Library == "MCM"));
 
@@ -741,18 +745,24 @@ public static class DuplicateLibraryDetector
             var r8f = Scan(new[] { Path.Combine(tmp, "c8f", "Modules") }, null);
             Check("nested backup folder under Modules is ignored", r8f.Count == 0, r8f.Count + " finding(s)");
 
+            // 8h. A game folder that merely has "Workshop" in its name does not switch on nested scanning.
+            OwnFour("c8h/Workshop Games/Modules");
+            Mk("c8h/Workshop Games/Modules/_old", "Bannerlord.Harmony", "Bannerlord.Harmony", "v2.4.2", new[] { "Bannerlord.Harmony.dll", "0Harmony.dll" });
+            var r8h = Scan(new[] { Path.Combine(tmp, "c8h", "Workshop Games", "Modules") }, null);
+            Check("path containing the word Workshop: nested backup still ignored", r8h.Count == 0, r8h.Count + " finding(s)");
+
             // 8g. A junction to an already-scanned folder is the same install.
             try
             {
                 OwnFour("c8g/Modules");
-                Directory.CreateDirectory(Path.Combine(tmp, "c8g", "workshop"));
+                Directory.CreateDirectory(Path.Combine(tmp, "c8g", "workshop", "content", "261550"));
                 var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe",
-                    "/c mklink /J \"" + Path.Combine(tmp, "c8g", "workshop", "999") + "\" \"" + Path.Combine(tmp, "c8g", "Modules", "Bannerlord.Harmony") + "\"")
+                    "/c mklink /J \"" + Path.Combine(tmp, "c8g", "workshop", "content", "261550", "999") + "\" \"" + Path.Combine(tmp, "c8g", "Modules", "Bannerlord.Harmony") + "\"")
                 { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true };
                 using (var pr = System.Diagnostics.Process.Start(psi)) { pr!.WaitForExit(10000); }
-                if (Directory.Exists(Path.Combine(tmp, "c8g", "workshop", "999")))
+                if (Directory.Exists(Path.Combine(tmp, "c8g", "workshop", "content", "261550", "999")))
                 {
-                    var r8g = Scan(new[] { Path.Combine(tmp, "c8g", "Modules"), Path.Combine(tmp, "c8g", "workshop") }, null);
+                    var r8g = Scan(new[] { Path.Combine(tmp, "c8g", "Modules"), Path.Combine(tmp, "c8g", "workshop", "content", "261550") }, null);
                     Check("junction to the same folder is not a second copy", r8g.Count == 0, r8g.Count + " finding(s)");
                 }
                 else lines.Add("SKIP junction test (mklink not available)");

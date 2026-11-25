@@ -836,7 +836,11 @@ public static class IncompatibleModDetector
             // node with an Id child and an IsSelected child. Vanilla launcher
             // uses the same shape. Be liberal: select any UserModData node
             // whose IsSelected is "true".
-            var modNodes = doc.SelectNodes("//UserModData[IsSelected='true']");
+            // 1.2.2: when the file has a SingleplayerData block, read only that block
+            // so a mod ticked only for multiplayer is not counted as enabled.
+            var modNodes = doc.SelectSingleNode("//SingleplayerData") != null
+                ? doc.SelectNodes("//SingleplayerData//UserModData[IsSelected='true']")
+                : doc.SelectNodes("//UserModData[IsSelected='true']");
             if (modNodes != null)
             {
                 foreach (XmlNode n in modNodes)

@@ -228,9 +228,22 @@ public class MCMSubModule : MBSubModuleBase
         _dupWait += dt;
         if (_dupWait < 4f) return;
         if (TaleWorlds.Core.Game.Current != null) return; // never interrupt a running campaign
+        // Do not show over a loading screen, the campaign map or a mission (the player clicked Continue / Load).
+        try
+        {
+            var smType = ReflectionUtils.ResolveTypeByFullName("TaleWorlds.ScreenSystem.ScreenManager");
+            var top = smType?.GetProperty("TopScreen", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)?.GetValue(null);
+            var topName = top?.GetType().Name ?? "";
+            if (topName.IndexOf("Loading", StringComparison.OrdinalIgnoreCase) >= 0
+                || topName.IndexOf("MapScreen", StringComparison.OrdinalIgnoreCase) >= 0
+                || topName.IndexOf("Mission", StringComparison.OrdinalIgnoreCase) >= 0
+                || topName.IndexOf("Conversation", StringComparison.OrdinalIgnoreCase) >= 0)
+                return;
+        }
+        catch { }
         _dupDone = true;
 
-        var sig = DuplicateLibraryDetector.Signature(active);
+        var sig =DuplicateLibraryDetector.Signature(active);
         if (DuplicateLibraryDetector.IsAcknowledged(sig))
         {
             DiagLog.Log(Tag, "duplicate-library warning hidden by the player (list unchanged)");
