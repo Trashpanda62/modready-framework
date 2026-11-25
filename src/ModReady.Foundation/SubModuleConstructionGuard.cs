@@ -80,7 +80,7 @@ public static class SubModuleConstructionGuard
                 var enabledFlag = Path.Combine(modulesRoot!, "ModReady", "auto-disable-enabled.flag");
                 if (!File.Exists(enabledFlag))
                 {
-                    DiagLog.Log(Tag, "auto-disable-enabled.flag NOT present (default) -- skipping pre-construction patch install. Click 'Toggle Auto-Disable' in Mod Config to enable.");
+                    DiagLog.Log(Tag, "auto-disable-enabled.flag NOT present (default) -- skipping pre-construction patch install. To enable it, create an empty file named auto-disable-enabled.flag in the folder Modules/ModReady.");
                     return;
                 }
                 DiagLog.Log(Tag, "auto-disable-enabled.flag present -- installing pre-construction patch.");

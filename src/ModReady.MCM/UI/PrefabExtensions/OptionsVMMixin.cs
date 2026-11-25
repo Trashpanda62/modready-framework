@@ -1409,8 +1409,7 @@ internal sealed partial class OptionsVMMixin : BaseViewModelMixin<ViewModel>
         try
         {
             sb.AppendLine($"- Branch:    {ModReady.Foundation.VersionProbe.Branch} (Bannerlord v{ModReady.Foundation.VersionProbe.Major}.{ModReady.Foundation.VersionProbe.Minor})");
-            var asmName = typeof(MCMSubModule).Assembly.GetName();
-            sb.AppendLine($"- ModReady:  v{asmName.Version}");
+            sb.AppendLine($"- ModReady:  v{ModReady.Foundation.DiagLog.ModReadyVersion}");
         }
         catch { }
         sb.AppendLine();

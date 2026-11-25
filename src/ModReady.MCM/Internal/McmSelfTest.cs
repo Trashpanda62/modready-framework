@@ -1700,8 +1700,7 @@ internal static class McmSelfTest
             var modReadyVersion = "(unknown)";
             try
             {
-                var fdn = typeof(ModReady.Foundation.DiagLog).Assembly.GetName();
-                modReadyVersion = $"v{fdn.Version} ({fdn.Name})";
+                modReadyVersion = $"v{ModReady.Foundation.DiagLog.ModReadyVersion}";
             }
             catch { }
             sb.AppendLine($"  ModReady:     {modReadyVersion}");
@@ -1965,7 +1964,7 @@ internal static class McmSelfTest
             sb.Append("\"environment\":{");
             // Pull from Foundation's assembly so this matches the ModReady
             // version line in selftest.log (which uses Foundation, not MCM).
-            sb.Append($"\"modready_version\":\"{JsonEsc(typeof(ModReady.Foundation.DiagLog).Assembly.GetName().Version?.ToString())}\",");
+            sb.Append($"\"modready_version\":\"{JsonEsc(ModReady.Foundation.DiagLog.ModReadyVersion)}\",");
             sb.Append($"\"bannerlord_branch\":\"{JsonEsc(ModReady.Foundation.VersionProbe.Branch.ToString())}\",");
             sb.Append($"\"bannerlord_version\":\"{ModReady.Foundation.VersionProbe.Major}.{ModReady.Foundation.VersionProbe.Minor}\"");
             sb.Append("},");

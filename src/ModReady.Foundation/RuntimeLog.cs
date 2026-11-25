@@ -202,7 +202,7 @@ public static class RuntimeLog
         try
         {
             var header =
-                "==== ModReady runtime.log opened " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " ====" + Environment.NewLine;
+                "==== ModReady runtime.log opened " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " (ModReady " + DiagLog.ModReadyVersion + ") ====" + Environment.NewLine;
             File.AppendAllText(p, header, Encoding.UTF8);
         }
         catch { }

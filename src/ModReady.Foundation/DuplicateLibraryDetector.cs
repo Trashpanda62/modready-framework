@@ -61,6 +61,9 @@ public sealed class DuplicateLibraryFinding
     public string Summary = "";
     /// <summary>One sentence: which one to turn off / remove.</summary>
     public string Action = "";
+    /// <summary>Short forms for the in-game pop-up (no full paths).</summary>
+    public string Short = "";
+    public string ShortAction = "";
 }
 
 public static class DuplicateLibraryDetector
@@ -154,9 +157,12 @@ public static class DuplicateLibraryDetector
         var result = new List<DuplicateLibraryFinding>();
         var mods = DiscoverModules(roots);
 
+        // When LauncherData.xml could not be read we do not know what is enabled.
+        // Then only the "same module id installed twice" check runs; the checks
+        // that depend on a mod being enabled are skipped instead of guessing.
+        bool enabledKnown = enabledIds != null && enabledIds.Count > 0;
         bool IsEnabled(ModInfo m) =>
-            enabledIds == null || enabledIds.Count == 0
-            || enabledIds.Contains(m.Id) || enabledIds.Any(e => string.Equals(e, m.Id, StringComparison.OrdinalIgnoreCase));
+            !enabledKnown || enabledIds!.Any(e => string.Equals(e, m.Id, StringComparison.OrdinalIgnoreCase));
 
         var canonicalIds = new HashSet<string>(Libs.Select(l => l.ModuleId), StringComparer.OrdinalIgnoreCase);
 
@@ -189,12 +195,19 @@ public static class DuplicateLibraryDetector
                                   + Describe(extra) + " at \"" + extra.Folder + "\".",
                         Action = "Turn off the second copy: unsubscribe it in the Steam Workshop or delete the folder \""
                                  + extra.Folder + "\". Keep \"" + keep.Folder + "\".",
+                        Short = lib.Name + " is installed twice. Keep: " + Describe(keep) + " (" + Place(keep) + "). Extra: " + Describe(extra) + " (" + Place(extra) + ").",
+                        ShortAction = IsWorkshopFolder(extra.Folder)
+                            ? "Unsubscribe from the extra Steam Workshop item (" + Place(extra) + ")."
+                            : "Delete the extra folder " + Place(extra) + " from Modules.",
                     });
                 }
             }
 
-            // 2 + 3. Another module with its own copy of the library.
-            string keepVersion = keep != null ? keep.Version : "";
+            // 2 + 3. Another module with its own copy of the library. Only when a
+            // library module is really installed and enabled: with no ModReady or
+            // BUTR copy present, a mod's own copy is the only copy.
+            if (keep == null || !enabledKnown) continue;
+            string keepVersion = keep.Version;
             foreach (var m in mods)
             {
                 if (canonicalIds.Contains(m.Id)) continue;
@@ -217,11 +230,13 @@ public static class DuplicateLibraryDetector
                             Folder = m.Folder,
                             DllName = dllName,
                             DllVersion = found.Version,
-                            KeepFolder = keep != null ? keep.Folder : "",
+                            KeepFolder = keep.Folder,
                             KeepVersion = keepVersion,
                             Summary = "The mod \"" + m.Name + "\" (" + m.Id + ") loads its own copy of " + lib.Name + " (" + dllName + ", " + ver + ")"
-                                      + (keep != null ? " while ModReady provides " + lib.Name + " " + keepVersion : "") + ".",
+                                      + " while " + (keep.IsModReadyBuilt ? "ModReady" : "the installed library module") + " provides " + lib.Name + " " + keepVersion + ".",
                             Action = "Turn off \"" + m.Name + "\" in the launcher, or ask its author to stop shipping " + dllName + ".",
+                            Short = "The mod \"" + m.Name + "\" loads its own copy of " + lib.Name + " (" + dllName + ", " + ver + ").",
+                            ShortAction = "Turn off \"" + m.Name + "\" in the launcher, or ask its author to stop shipping " + dllName + ".",
                         });
                     }
                     else
@@ -235,7 +250,7 @@ public static class DuplicateLibraryDetector
                             Folder = m.Folder,
                             DllName = dllName,
                             DllVersion = found.Version,
-                            KeepFolder = keep != null ? keep.Folder : "",
+                            KeepFolder = keep.Folder,
                             KeepVersion = keepVersion,
                             Summary = "The mod \"" + m.Name + "\" (" + m.Id + ") carries " + dllName + " (" + ver + ") in its folder but does not load it itself.",
                             Action = "Usually harmless. Only if you see crashes, turn off \"" + m.Name + "\".",
@@ -245,6 +260,16 @@ public static class DuplicateLibraryDetector
             }
         }
         return result;
+    }
+
+    private static bool IsWorkshopFolder(string folder) =>
+        folder.IndexOf("workshop", StringComparison.OrdinalIgnoreCase) >= 0 && folder.IndexOf("261550", StringComparison.OrdinalIgnoreCase) >= 0;
+
+    /// <summary>Short place name for the pop-up: "Workshop item 123" or "folder Name".</summary>
+    private static string Place(ModInfo m)
+    {
+        var leaf = Path.GetFileName(m.Folder.TrimEnd(new[] { (char)92, '/' }));
+        return IsWorkshopFolder(m.Folder) ? "Steam Workshop item " + leaf : "folder " + leaf;
     }
 
     private static string Describe(ModInfo m)
@@ -279,7 +304,8 @@ public static class DuplicateLibraryDetector
             try
             {
                 if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
-                foreach (var folder in CandidateFolders(root))
+                bool workshopRoot = root.IndexOf("workshop", StringComparison.OrdinalIgnoreCase) >= 0;
+                foreach (var folder in CandidateFolders(root, workshopRoot))
                 {
                     string full;
                     try { full = Path.GetFullPath(folder).TrimEnd('\\', '/'); } catch { continue; }
@@ -292,11 +318,39 @@ public static class DuplicateLibraryDetector
             }
             catch { /* one bad root must not stop the scan */ }
         }
+        // A junction or symlink that points at another scanned folder is the same
+        // install, not a second copy. Drop the link, keep the real folder.
+        var linked = mods.Where(m => IsReparsePoint(m.Folder)).ToList();
+        foreach (var link in linked)
+        {
+            var sig = SubModuleSignature(link.Folder);
+            if (sig != null && mods.Any(m => !ReferenceEquals(m, link) && !IsReparsePoint(m.Folder) && SubModuleSignature(m.Folder) == sig))
+                mods.Remove(link);
+        }
         return mods;
     }
 
     /// <summary>A root is either a module folder itself, a folder of modules, or a Workshop folder of items.</summary>
-    private static IEnumerable<string> CandidateFolders(string root)
+    private static bool IsReparsePoint(string folder)
+    {
+        try { return (File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0; }
+        catch { return false; }
+    }
+
+    private static string? SubModuleSignature(string folder)
+    {
+        try
+        {
+            var bytes = File.ReadAllBytes(Path.Combine(folder, "SubModule.xml"));
+            var sb = new StringBuilder();
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                foreach (var b in sha.ComputeHash(bytes)) sb.Append(b.ToString("x2"));
+            return sb.ToString();
+        }
+        catch { return null; }
+    }
+
+    private static IEnumerable<string> CandidateFolders(string root, bool allowNested)
     {
         if (File.Exists(Path.Combine(root, "SubModule.xml")))
         {
@@ -309,6 +363,7 @@ public static class DuplicateLibraryDetector
         foreach (var d1 in level1)
         {
             if (File.Exists(Path.Combine(d1, "SubModule.xml"))) { yield return d1; continue; }
+            if (!allowNested) continue;
             IEnumerable<string> level2;
             try { level2 = Directory.EnumerateDirectories(d1).ToList(); }
             catch { continue; }
@@ -352,6 +407,7 @@ public static class DuplicateLibraryDetector
                 AddListed(info, n.Attributes?["value"]?.Value);
 
             var binRoot = Path.Combine(folder, "bin");
+            bool carriesModReadyDll = false;
             if (Directory.Exists(binRoot))
             {
                 var dirs = new List<string> { binRoot };
@@ -368,13 +424,16 @@ public static class DuplicateLibraryDetector
                     {
                         var fn = Path.GetFileName(f);
                         if (fn.StartsWith("ModReady.", StringComparison.OrdinalIgnoreCase))
-                            info.IsModReadyBuilt = true;
+                            carriesModReadyDll = true;
                         if (wanted.Contains(fn) && !info.Dlls.ContainsKey(fn))
                             info.Dlls[fn] = new FoundDll { Path = f, Version = FileVersionOf(f) };
                     }
                 }
             }
-            if (info.Id.StartsWith("ModReady", StringComparison.OrdinalIgnoreCase)) info.IsModReadyBuilt = true;
+            // ModReady-built = one of ModReady's own module ids that carries ModReady.*.dll.
+            // A third-party mod that merely bundles a ModReady DLL is not ModReady's.
+            if (IncompatibleModDetector.IsModReadyOwnedId(info.Id) && carriesModReadyDll) info.IsModReadyBuilt = true;
+            else if (string.Equals(info.Id, "ModReady", StringComparison.OrdinalIgnoreCase)) info.IsModReadyBuilt = true;
             return info;
         }
         catch
@@ -508,7 +567,8 @@ public static class DuplicateLibraryDetector
         foreach (var f in active)
         {
             if (shown == 4) break;
-            sb.Append("* ").Append(f.Summary).Append("\n  What to do: ").Append(f.Action).Append("\n\n");
+            sb.Append("* ").Append(string.IsNullOrEmpty(f.Short) ? f.Summary : f.Short)
+              .Append("\n  What to do: ").Append(string.IsNullOrEmpty(f.ShortAction) ? f.Action : f.ShortAction).Append("\n\n");
             shown++;
         }
         if (active.Count > shown) sb.Append("And ").Append(active.Count - shown).Append(" more.\n\n");
@@ -614,8 +674,8 @@ public static class DuplicateLibraryDetector
 
             // 3. Harmony twice (ModReady in Modules, official in a Workshop item).
             OwnFour("c3\\Modules");
-            Mk("c3\\workshop", "2859188632", "Bannerlord.Harmony", "v2.4.2", new[] { "Bannerlord.Harmony.dll", "0Harmony.dll" });
-            var r3 = Scan(new[] { Path.Combine(tmp, "c3", "Modules"), Path.Combine(tmp, "c3", "workshop") }, null);
+            Mk("c3/workshop/content/261550", "2859188632", "Bannerlord.Harmony", "v2.4.2", new[] { "Bannerlord.Harmony.dll", "0Harmony.dll" });
+            var r3 = Scan(new[] { Path.Combine(tmp, "c3", "Modules"), Path.Combine(tmp, "c3", "workshop", "content", "261550") }, null);
             var d3 = r3.Where(x => x.IsActive).ToList();
             Check("Harmony twice: exactly one active finding", d3.Count == 1, d3.Count + " active");
             Check("Harmony twice: names Harmony and keeps the ModReady copy",
@@ -637,24 +697,67 @@ public static class DuplicateLibraryDetector
                   r5.Count(x => x.IsActive) == 2 && r5.Any(x => x.Library == "ButterLib") && r5.Any(x => x.Library == "MCM"));
 
             // 6. Third-party mod bundling an unlisted DLL: note only.
+            var enabledOwn = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                { "Bannerlord.Harmony", "Bannerlord.UIExtenderEx", "Bannerlord.ButterLib", "Bannerlord.MBOptionScreen", "ModReady" };
+            HashSet<string> With(params string[] extra) { var h = new HashSet<string>(enabledOwn, StringComparer.OrdinalIgnoreCase); foreach (var e in extra) h.Add(e); return h; }
+
             OwnFour("c6");
             Mk("c6", "SomeMod", "SomeMod", "v1.0.0", new[] { "MCMv5.dll", "SomeMod.dll" }, new[] { "SomeMod.dll" }, "Some Mod");
-            var r6 = Scan(new[] { Path.Combine(tmp, "c6") }, null);
+            var r6 = Scan(new[] { Path.Combine(tmp, "c6") }, With("SomeMod"));
             Check("bundled unlisted DLL: note only, not active", r6.Count == 1 && !r6[0].IsActive && r6[0].ModuleId == "SomeMod");
 
             // 7. Third-party mod that lists its own Harmony: active, names the mod.
             OwnFour("c7");
             Mk("c7", "LoudMod", "LoudMod", "v1.0.0", new[] { "0Harmony.dll", "LoudMod.dll" }, new[] { "LoudMod.dll", "0Harmony.dll" }, "Loud Mod");
-            var r7 = Scan(new[] { Path.Combine(tmp, "c7") }, null);
+            var r7 = Scan(new[] { Path.Combine(tmp, "c7") }, With("LoudMod"));
             var d7 = r7.Where(x => x.IsActive).ToList();
             Check("mod listing its own Harmony: active and named",
                   d7.Count == 1 && d7[0].ModuleName == "Loud Mod" && d7[0].Action.Contains("Turn off \"Loud Mod\""));
 
             // 8. Disabled mod: ignored.
-            var enabled = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-                { "Bannerlord.Harmony", "Bannerlord.UIExtenderEx", "Bannerlord.ButterLib", "Bannerlord.MBOptionScreen", "ModReady" };
-            var r8 = Scan(new[] { Path.Combine(tmp, "c7") }, enabled);
+            var r8 = Scan(new[] { Path.Combine(tmp, "c7") }, enabledOwn);
             Check("disabled mod with its own Harmony: ignored", r8.Count == 0, r8.Count + " finding(s)");
+
+            // 8b. No library module installed: a mod's own copy is the only copy.
+            Mk("c8b", "LoudMod", "LoudMod", "v1.0.0", new[] { "0Harmony.dll", "LoudMod.dll" }, new[] { "LoudMod.dll", "0Harmony.dll" }, "Loud Mod");
+            var r8b = Scan(new[] { Path.Combine(tmp, "c8b") }, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "LoudMod" });
+            Check("no library module installed: mod's own copy is not a duplicate", r8b.Count == 0, r8b.Count + " finding(s)");
+
+            // 8c. Enabled list unknown: only the same-id check runs.
+            var r8c = Scan(new[] { Path.Combine(tmp, "c7") }, null);
+            Check("enabled list unknown: no guess about other mods", r8c.Count == 0, r8c.Count + " finding(s)");
+            var r8d = Scan(new[] { Path.Combine(tmp, "c3", "Modules"), Path.Combine(tmp, "c3", "workshop", "content", "261550") }, null);
+            Check("enabled list unknown: same module id twice still reported", r8d.Count(x => x.IsActive) == 1);
+
+            // 8e. A third-party mod that bundles a ModReady DLL is not treated as ModReady's own.
+            OwnFour("c8e");
+            Mk("c8e", "Sneaky", "Sneaky", "v1.0.0", new[] { "ModReady.Foundation.dll", "0Harmony.dll", "Sneaky.dll" }, new[] { "Sneaky.dll", "0Harmony.dll" }, "Sneaky");
+            var r8e = Scan(new[] { Path.Combine(tmp, "c8e") }, With("Sneaky"));
+            Check("mod bundling a ModReady DLL is still checked", r8e.Count(x => x.IsActive && x.ModuleId == "Sneaky") == 1);
+
+            // 8f. A leftover backup folder two levels under Modules is not a loaded module.
+            OwnFour("c8f/Modules");
+            Mk("c8f/Modules/_old", "Bannerlord.Harmony", "Bannerlord.Harmony", "v2.4.2", new[] { "Bannerlord.Harmony.dll", "0Harmony.dll" });
+            var r8f = Scan(new[] { Path.Combine(tmp, "c8f", "Modules") }, null);
+            Check("nested backup folder under Modules is ignored", r8f.Count == 0, r8f.Count + " finding(s)");
+
+            // 8g. A junction to an already-scanned folder is the same install.
+            try
+            {
+                OwnFour("c8g/Modules");
+                Directory.CreateDirectory(Path.Combine(tmp, "c8g", "workshop"));
+                var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe",
+                    "/c mklink /J \"" + Path.Combine(tmp, "c8g", "workshop", "999") + "\" \"" + Path.Combine(tmp, "c8g", "Modules", "Bannerlord.Harmony") + "\"")
+                { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true };
+                using (var pr = System.Diagnostics.Process.Start(psi)) { pr!.WaitForExit(10000); }
+                if (Directory.Exists(Path.Combine(tmp, "c8g", "workshop", "999")))
+                {
+                    var r8g = Scan(new[] { Path.Combine(tmp, "c8g", "Modules"), Path.Combine(tmp, "c8g", "workshop") }, null);
+                    Check("junction to the same folder is not a second copy", r8g.Count == 0, r8g.Count + " finding(s)");
+                }
+                else lines.Add("SKIP junction test (mklink not available)");
+            }
+            catch (Exception jx) { lines.Add("SKIP junction test (" + jx.GetType().Name + ")"); }
 
             // 9. Broken SubModule.xml does not crash and does not flag.
             OwnFour("c9");
@@ -675,6 +778,7 @@ public static class DuplicateLibraryDetector
             // 12. Pop-up text and signature.
             var txt = BuildPopupText(d3);
             Check("pop-up text names the library and a fix", txt.Contains("Harmony") && txt.Contains("What to do"));
+            Check("pop-up text uses short names, not full paths", !txt.Contains(Path.GetTempPath()) && txt.Contains("Steam Workshop item 2859188632"), txt);
             Check("pop-up text empty when nothing active", BuildPopupText(new List<DuplicateLibraryFinding>()) == "");
             Check("signature is stable", Signature(d3) == Signature(d3) && Signature(d3) != Signature(d7));
         }

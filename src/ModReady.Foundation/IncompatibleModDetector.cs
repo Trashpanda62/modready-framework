@@ -266,7 +266,7 @@ public static class IncompatibleModDetector
             var enabledFlag = Path.Combine(modulesRoot!, "ModReady", "auto-disable-enabled.flag");
             if (!File.Exists(enabledFlag))
             {
-                DiagLog.Log(Tag, "RunEarlyPhase: auto-disable-enabled.flag NOT present (default) -- skipping scan. Click 'Toggle Auto-Disable' in Mod Config to enable.");
+                DiagLog.Log(Tag, "RunEarlyPhase: auto-disable-enabled.flag NOT present (default) -- skipping scan. To enable it, create an empty file named auto-disable-enabled.flag in the folder Modules/ModReady.");
                 return;
             }
             DiagLog.Log(Tag, "RunEarlyPhase: auto-disable-enabled.flag present -- running full scan.");

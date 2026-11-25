@@ -1,100 +1,68 @@
-# ModReady
+# ModReady (framework source)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Latest release](https://img.shields.io/badge/release-v0.7.0-green.svg)](https://github.com/Trashpanda62/modready-framework/releases)
-[![Game version](https://img.shields.io/badge/Bannerlord-e1.4.5-orange.svg)](https://store.steampowered.com/app/261550/Mount__Blade_II_Bannerlord/)
 
-A single drop-in dependency module for **Mount & Blade II: Bannerlord** that replaces the entire BUTR dependency stack (Harmony + UIExtenderEx + ButterLib + MCM) with one folder, one load entry, and one settings UI — and now catches the entire class of "consumer mod built against a stale TaleWorlds API" crashes so your modlist keeps booting through TaleWorlds updates.
+Source code for **ModReady**, the Bannerlord dependency modules most mods need:
+`Bannerlord.Harmony`, `Bannerlord.UIExtenderEx`, `Bannerlord.ButterLib` and
+`Bannerlord.MBOptionScreen` (MCM), plus the `ModReady` module that adds crash
+protection and a Mod Configuration screen.
 
-## What it does
+- Nexus: https://www.nexusmods.com/mountandblade2bannerlord/mods/11274
+- Release repo, changelog and release zips: https://github.com/Trashpanda62/modready
+- Current release line: 1.2.2 (Bannerlord 1.4.0 to 1.5.7, Steam and Game Pass)
 
-If you've ever fought your launcher about Harmony version conflicts, missing ButterLib, broken UIExtenderEx, or MCM crashing on the beta branch — ModReady exists to make that go away. Install it, enable it at the top of your load order, and every mod that depends on the BUTR dependency stack will resolve against ModReady transparently. No recompilation, no updates to other mods, no patching.
+## What is in this repo
 
-## Install
+| Folder | Module / purpose |
+|---|---|
+| `src/ModReady.HarmonyHost` | `Bannerlord.Harmony` module: loads the MIT-licensed Harmony library (Andreas Pardeike) and its MonoMod / Mono.Cecil files |
+| `src/ModReady.UIExtenderEx` | `Bannerlord.UIExtenderEx` module: ModReady's own implementation of the public UIExtenderEx 3.0 API |
+| `src/ModReady.ButterLib` | `Bannerlord.ButterLib` module: ModReady's own implementation of the public ButterLib 2.12 API |
+| `src/ModReady.MCM` | `Bannerlord.MBOptionScreen` module (`MCMv5.dll`): ModReady's own implementation of the public MCM 5.13 API and the Mod Configuration screen |
+| `src/ModReady.Harmony` | `ModReady` module code: PatchShield, SaveShield, auto-disable (opt-in) |
+| `src/ModReady.Foundation` | Shared code: runtime log, version probe, assembly resolve hooks, the second-copy detector |
+| `src/ModReady.Module` | The `SubModule.xml` files shipped in each module |
+| `scripts/` | Build, packaging and test scripts (Windows PowerShell) |
 
-The easiest way is from Nexus Mods:
-
-1. Download the latest release from [Nexus Mods](https://www.nexusmods.com/mountandblade2bannerlord/mods/11274).
-2. Extract the zip into your Bannerlord `Modules\` folder.
-3. Launch the game through BLSE LauncherEx (or your preferred launcher) and enable **ModReady** at the top of your load order, above any mod that needs Harmony, ButterLib, UIExtenderEx, or MCM.
-4. Make sure the upstream BUTR mods (Bannerlord.Harmony, Bannerlord.ButterLib, Bannerlord.UIExtenderEx, MCMv5) are **disabled or uninstalled** — ModReady replaces them.
-
-### Do I need to enable the four alias folders manually?
-
-**It depends on which launcher you're using.**
-
-- **BLSE LauncherEx** (most modders' choice) auto-activates the four alias folders (`Bannerlord.Harmony`, `Bannerlord.UIExtenderEx`, `Bannerlord.ButterLib`, `Bannerlord.MBOptionScreen`) for you. Enable ModReady and BLSE silently turns on the aliases that consumer mods need.
-- **Vanilla TaleWorlds launcher** does NOT auto-resolve dependencies. You must manually check all five boxes — ModReady plus the four aliases.
-
-If a fresh install doesn't show all four aliases in the launcher yet, ModReady materializes them on first run. Close the launcher, start the game once to let ModReady create the folders, exit, then reopen the launcher — all four will appear and you can enable them.
+These four modules are new code written for ModReady. They are not modified
+copies of the BUTR projects and contain no BUTR source or binary code. The
+original projects are separate and keep their own licences:
+Bannerlord.UIExtenderEx (LGPL-3.0) https://github.com/BUTR/Bannerlord.UIExtenderEx ,
+Bannerlord.ButterLib https://github.com/BUTR/Bannerlord.ButterLib ,
+Bannerlord.MBOptionScreen https://github.com/BUTR/Bannerlord.MBOptionScreen ,
+Bannerlord.Harmony https://github.com/BUTR/Bannerlord.Harmony .
+ModReady is not affiliated with or endorsed by BUTR.
 
 ## Features
 
-- **PatchShield (v0.7).** Generic Harmony finalizer installed on every patched method during every lifecycle hook. When a consumer mod's prefix throws `MissingMethodException`, `MissingFieldException`, or `TypeLoadException` because TaleWorlds renamed/removed something it was patching, ModReady logs it, synthesizes a sensible default return value, and auto-unpatches the offending prefix so it stops firing. The class of crash that used to take out your campaign load every time TaleWorlds shipped a patch.
-- **One module, four libraries.** Harmony, ButterLib, UIExtenderEx, and MCM all live inside `Modules\ModReady\` so there's exactly one thing to enable and one thing to update.
-- **Mod Config UI.** In-game settings menu with draggable sliders on every numeric setting, dropdowns, toggles, and right-side hover hints that explain what each setting does as you mouse over it.
-- **In-game Self-Test.** A one-click test that round-trips every setting across every installed mod and reports any mismatches before they corrupt your save.
-- **Compatibility shims.** Type-forwarding DLLs (`Bannerlord.Harmony.dll`, `Bannerlord.ButterLib.dll`, `Bannerlord.UIExtenderEx.dll`, `MCMv5.dll`) so existing mods that were compiled against the upstream BUTR names resolve against ModReady without any changes.
-- **Opt-in single-launch recovery.** Click `Toggle Auto-Disable` in Mod Config to enable a Harmony pre-construction guard that blocks known-broken mods from instantiating. All recovery features that modify `LauncherData.xml` ship OFF by default — your modlist is not touched unless you ask.
-- **Beta branch support.** Verified on Bannerlord e1.4.5. The public branch (e1.3.x) is also supported by the same build.
+- Mods built for Harmony 2.4, UIExtenderEx 3.0, ButterLib 2.12 and MCM 5.13 load without changes.
+- Second-copy warning (1.2.2): at the main menu ModReady checks whether a second copy of Harmony, UIExtenderEx, ButterLib or MCM is active. A pop-up names the copy and says which one to remove. Details go to `runtime.log` and `duplicate-libraries.log` (next to `runtime.log`).
+- PatchShield: catches `MissingMethodException`, `MissingFieldException` and `TypeLoadException` thrown by other mods' patches after a game update.
+- SaveShield: records save-load failures caused by other mods so the cause is named in the log.
+- Mod Configuration screen with sliders, dropdowns, toggles and hover hints. Settings declared in a mod's `SubModule.xml` are supported (MCM 5.13).
+- Windows-blocked (mark-of-the-web) mod DLLs load without manual unblocking.
+- Optional recovery: auto-disable of mods that crashed the previous launch. It is off by default and never edits your mod list unless you turn it on by creating an empty file named `auto-disable-enabled.flag` in `Modules\ModReady`.
+- In-game self-test and a Report a Bug button that opens a pre-filled GitHub issue.
 
-## Where this is going
+## Build
 
-ModReady right now is a drop-in replacement for the BUTR dependency stack. That's the starting point, not the destination. The end goal is a single thing: an **always-compatible modding kit** that keeps your modded Bannerlord running through every TaleWorlds update, every beta branch, every patch that normally breaks half your mod list overnight.
-
-When TaleWorlds pushes a game update, ModReady gets updated to match — before the modlist starts dying. Mods that would crash the game on the new version get **auto-disabled** with a clear note telling you why, so the launcher boots even when individual mods are temporarily broken upstream. You hit Play, the game starts. Every time. The worst case becomes "I'm playing without DismembermentPlus this week" instead of "I can't launch my save."
-
-That's the goal: **you keep playing, no matter what.**
-
-## Build from source
-
-Requirements:
-- .NET SDK 6.0 or later
-- A working Bannerlord install (used as the reference for game DLLs)
-- PowerShell 5+ on Windows
+Requirements: .NET SDK 6 or later, a Bannerlord install for the game reference files, Windows PowerShell 5.
 
 ```powershell
-cd C:\dev
-git clone https://github.com/Trashpanda62/modready-framework.git
-cd ModReady
-.\scripts\Build-Phase1.ps1
+cd framework
+powershell scripts\Build-Phase1.ps1 -Version 1.2.2 -SkipDeploy    # stages dist\Modules and dist\ModReady-v1.2.2.zip
+powershell scripts\Package-Optional-Deps.ps1 -Version 1.2.2       # four single-module zips
+powershell tests\Test-DuplicateLibraryDetector.ps1                # fixture tests for the second-copy detector
 ```
 
-The build script produces `dist\Modules\ModReady\` (the deployable module tree) and `dist\ModReady-v<version>.zip` (the Nexus upload artifact).
+## Install (players)
 
-## Quick test loop
-
-For testing changes during development:
-
-```powershell
-cd C:\dev\modready\framework
-.\scripts\Quick-Test.ps1
-```
-
-This rebuilds, launches BLSE LauncherEx, and copies the runtime logs back to a known location for inspection.
+1. Extract the `Modules` folder from the release zip into your Bannerlord folder (the one with `bin` and `Modules`). Merge when asked.
+2. In the launcher enable Harmony, UIExtenderEx, ButterLib, MCM and ModReady. The launcher sorts them by their dependencies.
+3. Do not also install the original BUTR copies of the same four modules. Two copies of one module ID cause crashes; ModReady 1.2.2 warns about it at the main menu.
 
 ## License
 
-ModReady is released under the [MIT License](LICENSE) and will stay that way. Use it, fork it, ship it in your own modlist or mod pack — no royalty, no attribution requirement beyond the standard MIT license terms.
-
-The underlying [Lib.Harmony](https://github.com/pardeike/Harmony) by Andreas Pardeike is MIT-licensed and used unchanged.
-
-## Support the work / commission a mod
-
-ModReady is free, and that won't change regardless of how this page does. If you'd like to support development, or commission custom mod work, that lives on Patreon: [patreon.com/Trashpanda62](https://patreon.com/Trashpanda62).
-
-## Contributing
-
-Issues, bug reports, and pull requests are all welcome. If you're filing a bug, please include:
-
-- Your Bannerlord version (e1.4.x or e1.3.x)
-- Your ModReady version (visible in the Mod Config settings menu)
-- Your `runtime.log` (under `Modules\ModReady\runtime.log`)
-- A short description of what you did and what happened
-
-For larger feature ideas or rewrites, open an issue first so we can discuss the approach before you spend time on a PR.
-
-## Credits
-
-- [Andreas Pardeike](https://github.com/pardeike) — original [Lib.Harmony](https://github.com/pardeike/Harmony) used inside ModReady.Harmony.
-- The Bannerlord modding community — for keeping mods alive across the years of game updates.
+MIT, see [LICENSE](LICENSE). Third-party libraries redistributed in the release zips
+(0Harmony, Mono.Cecil, MonoMod, Newtonsoft.Json) are MIT; notices are in
+`Modules/ModReady/THIRD-PARTY-LICENSES.txt` inside the download.

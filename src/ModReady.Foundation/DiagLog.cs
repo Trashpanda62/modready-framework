@@ -28,6 +28,31 @@ public static class DiagLog
     public static void LogCaught(string tag, string where, Exception ex)
         => RuntimeLog.WriteException(tag, where, ex);
 
+    /// <summary>
+    /// The ModReady release version (for example "1.2.2"), read from this file's
+    /// FileVersion. The assembly version is pinned at 0.9.0.0 on purpose (other
+    /// modules bind to it), so it must not be shown to players.
+    /// </summary>
+    public static string ModReadyVersion
+    {
+        get
+        {
+            try
+            {
+                var loc = typeof(DiagLog).Assembly.Location;
+                var fv = string.IsNullOrEmpty(loc) ? null : System.Diagnostics.FileVersionInfo.GetVersionInfo(loc).FileVersion;
+                if (!string.IsNullOrEmpty(fv))
+                {
+                    var parts = fv!.Split('.');
+                    // 1.2.2.0 -> 1.2.2
+                    return parts.Length == 4 && parts[3] == "0" ? string.Join(".", parts, 0, 3) : fv;
+                }
+            }
+            catch { }
+            return "unknown";
+        }
+    }
+
     /// <summary>Absolute path to runtime.log, exposed for the in-game About panel.</summary>
     public static string GetLogPath() => RuntimeLog.Path;
 
