@@ -198,7 +198,7 @@ public static class DuplicateLibraryDetector
                         Short = lib.Name + " is installed twice. Keep: " + Describe(keep) + " (" + Place(keep) + "). Extra: " + Describe(extra) + " (" + Place(extra) + ").",
                         ShortAction = IsWorkshopFolder(extra.Folder)
                             ? "Unsubscribe from the extra Steam Workshop item (" + Place(extra) + ")."
-                            : "Delete the extra folder " + Place(extra) + " from Modules.",
+                            : "Delete the extra " + Place(extra) + " from Modules.",
                     });
                 }
             }
@@ -788,7 +788,15 @@ public static class DuplicateLibraryDetector
             // 12. Pop-up text and signature.
             var txt = BuildPopupText(d3);
             Check("pop-up text names the library and a fix", txt.Contains("Harmony") && txt.Contains("What to do"));
-            Check("pop-up text uses short names, not full paths", !txt.Contains(Path.GetTempPath()) && txt.Contains("Steam Workshop item 2859188632"), txt);
+            Check("pop-up text has no doubled word (folder folder / item item)",
+                  txt.IndexOf("folder folder", StringComparison.OrdinalIgnoreCase) < 0 && txt.IndexOf("item item", StringComparison.OrdinalIgnoreCase) < 0, txt);
+            OwnFour("c8i/Modules");
+            Mk("c8i/Modules", "ZZ_DupHarmony", "Bannerlord.Harmony", "v2.4.2", new[] { "Bannerlord.Harmony.dll", "0Harmony.dll" });
+            var dupFolder = Scan(new[] { Path.Combine(tmp, "c8i", "Modules") }, null);
+            var dupTxt = BuildPopupText(dupFolder.Where(x => x.IsActive).ToList());
+            Check("extra copy in Modules: text reads 'Delete the extra folder ZZ_DupHarmony from Modules'",
+                  dupTxt.Contains("Delete the extra folder ZZ_DupHarmony from Modules") && dupTxt.IndexOf("folder folder", StringComparison.OrdinalIgnoreCase) < 0, dupTxt);
+            Check("pop-up text uses short names, not full paths",!txt.Contains(Path.GetTempPath()) && txt.Contains("Steam Workshop item 2859188632"), txt);
             Check("pop-up text empty when nothing active", BuildPopupText(new List<DuplicateLibraryFinding>()) == "");
             Check("signature is stable", Signature(d3) == Signature(d3) && Signature(d3) != Signature(d7));
         }
