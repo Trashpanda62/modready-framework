@@ -42,7 +42,7 @@ ModReady is not affiliated with or endorsed by BUTR.
 - Mod Configuration screen with sliders, dropdowns, toggles and hover hints. Settings declared in a mod's `SubModule.xml` are supported (MCM 5.13).
 - Windows-blocked (mark-of-the-web) mod DLLs load without manual unblocking.
 - Optional recovery: auto-disable of mods that crashed the previous launch. It is off by default and never edits your mod list unless you turn it on by creating an empty file named `auto-disable-enabled.flag` in `Modules\ModReady`.
-- In-game self-test and a Report a Bug button that opens a pre-filled GitHub issue.
+- In-game self-test and a Send Bug Report button that opens a pre-filled GitHub issue.
 
 ## Build
 
