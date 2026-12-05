@@ -34,6 +34,8 @@ load unmodified. No source or binary code from BUTR
 redistributed by this repository.
 
 ModReady is not affiliated with or endorsed by BUTR. Third-party components
-redistributed in release archives (Harmony, Mono.Cecil, MonoMod,
-Newtonsoft.Json, and others) are MIT-licensed and listed with their notices in
-Modules/ModReady/THIRD-PARTY-LICENSES.txt inside each release zip.
+redistributed in release archives are under the MIT License (Harmony,
+Mono.Cecil, MonoMod, iced, Newtonsoft.Json, System.ValueTuple,
+System.Runtime.CompilerServices.Unsafe) or the Apache License 2.0 (Serilog,
+Microsoft.Extensions.*). Their notices and licence texts are in
+THIRD-PARTY-LICENSES.txt, here and inside the release zips.

@@ -63,6 +63,9 @@ powershell tests\Test-DuplicateLibraryDetector.ps1                # fixture test
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Third-party libraries redistributed in the release zips
-(0Harmony, Mono.Cecil, MonoMod, Newtonsoft.Json) are MIT; notices are in
-`Modules/ModReady/THIRD-PARTY-LICENSES.txt` inside the download.
+ModReady's own code is MIT, see [LICENSE](LICENSE). The release zips also redistribute
+third-party libraries: Harmony, Mono.Cecil, MonoMod, iced, Newtonsoft.Json,
+System.ValueTuple and System.Runtime.CompilerServices.Unsafe (MIT), and Serilog and
+Microsoft.Extensions.* (Apache License 2.0). Notices and licence texts are in
+[THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt), which is also inside the downloads
+(from file version 1.2.2.1).
